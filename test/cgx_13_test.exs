@@ -7,8 +7,9 @@ defmodule CGxTest13 do
   test "NPB Like COO matrix - NO DEFN" do
 
     tol = 0.0
+    class = :W
 
-    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_cpu_1(tol)
+    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_cpu_1(tol, class)
 
     IO.inspect(z, label: "z")
     IO.inspect(rnorm, label: "solution residual")

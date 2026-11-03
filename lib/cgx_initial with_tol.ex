@@ -1,4 +1,4 @@
-defmodule CGxww do
+defmodule CGx3_tol do
   @moduledoc """
   Documentation for `CGx`.
   """
@@ -15,35 +15,10 @@ defmodule CGxww do
 
   use Application
 
-  # a is sparse in CSR format (using lists for values, colidx, and rowptr)
-  def matvecmul(%CSR0{values: v, colidx: c, rowptr: r, n: n}, x) do
-     #x = Nx.to_list(x)
-     CSR0.mv_multiply(%CSR0{values: v, colidx: c, rowptr: r, n: n}, x)
-  end
 
-  # a is sparse in CSR format (using tensors for values, colidx, and rowptr)
-  def matvecmul(%CSR1{values: v, colidx: c, rowptr: r, n: n}, x) do
-     CSR1.mv_multiply(%CSR1{values: v, colidx: c, rowptr: r, n: n}, x)
-  end
-
-  # a is sparse in CSR format, with rowidx (i.e., COO-based mv_multiply)
-  def matvecmul(%CSR2{values: v, colidx: c, rowidx: ri, n: n}, x) do
-     CSR2.mv_multiply(%CSR2{values: v, colidx: c, rowidx: ri, n: n}, x)
-  end
-
-  # a is sparse in COO format
-  def matvecmul(%COO{values: v, rowidx: ri, colidx: c, n: n}, x) do
-    COO.mv_multiply(%COO{values: v, rowidx: ri, colidx: c, n: n}, x)
-  end
-
-  # a is dense
-  def matvecmul(a, x) do
-    Nx.dot(a, x)
-  end
-
-  def main_loop(z, _, _, _, rnorm, zeta, 0, _, mvtime), do: {z, Nx.to_number(rnorm), Nx.to_number(zeta), mvtime}
-  def main_loop(_, shift, a, x, _, _, it, tol, mvtime) do
-        {z, rnorm, mvtime} = conjgrad(a, x, tol, mvtime)
+  def main_loop(z, _, _, _, rnorm, zeta, 0, _, mvtime, _), do: {z, Nx.to_number(rnorm), Nx.to_number(zeta), mvtime}
+  def main_loop(_, shift, a, x, _, _, it, tol, mvtime, t0) do
+        {z, rnorm, mvtime} = conjgrad(a, x, tol, mvtime, t0)
         zeta = Nx.add(shift, Nx.divide(1, Nx.dot(x, z)))
         IO.puts("it=#{it}, rnorm=#{rnorm |> Nx.to_number}, zeta=#{zeta |> Nx.to_number} ---")
 
@@ -51,11 +26,16 @@ defmodule CGxww do
           {z, Nx.to_number(rnorm), zeta, mvtime}
         else
           x = Nx.divide(z, enorm(z))          # update_x
-          main_loop(z, shift, a, x, rnorm, zeta, it-1, tol, mvtime)
+          main_loop(z, shift, a, x, rnorm, zeta, it-1, tol, mvtime, t0)
         end
   end
 
-  def conjgrad(a, x, tol, mvtime) do
+  def main(z, shift, a, x, rnoem, zeta, it, tol, mvtime) do
+    t0 = Nx.broadcast(0.0, {a.n}) |> Nx.as_type(:f64)  # dummy tensor to pass to matvecmul
+    main_loop(z, shift, a, x, rnoem, zeta, it, tol, mvtime, t0)
+  end
+
+  def conjgrad(a, x, tol, mvtime, t0) do
 
       {s} = Nx.shape(x)
 
@@ -67,9 +47,9 @@ defmodule CGxww do
 
       bnorm = enorm(x)
 
-      {z, mvtime} = conjgrad_loop(a, z, r, rho, p, 25, tol, bnorm, mvtime)
+      {z, mvtime} = conjgrad_loop(a, z, r, rho, p, 25, tol, bnorm, mvtime, t0)
 
-      {mvtime0, r} = :timer.tc(fn -> matvecmul(a, z) end)
+      {mvtime0, r} = :timer.tc(fn -> MVMulSerial.mv_multiply(a, z, t0) end)
       mvtime = mvtime + mvtime0
 
       rnorm = enorm(Nx.subtract(x, r))
@@ -81,12 +61,12 @@ defmodule CGxww do
     Nx.sqrt(Nx.dot(y,y))
   end
 
-  def conjgrad_loop(_, z, _, _, _, 0, _, _, mvtime), do: {z, mvtime}
+  def conjgrad_loop(_, z, _, _, _, 0, _, _, mvtime, _), do: {z, mvtime}
 
-  def conjgrad_loop(a, z, r, rho, p, i, tol, bnorm, mvtime) do
+  def conjgrad_loop(a, z, r, rho, p, i, tol, bnorm, mvtime, t0) do
 
 
-      {mvtime0, q} = :timer.tc(fn -> matvecmul(a, p) end)
+      {mvtime0, q} = :timer.tc(fn ->MVMulSerial.mv_multiply(a, p, t0) end)
 
       mvtime = mvtime + mvtime0
 
@@ -104,7 +84,7 @@ defmodule CGxww do
         rho = Nx.dot(r, r)
         beta = Nx.divide(rho, rho0)
         p = Nx.add(r, Nx.multiply(beta, p))
-        conjgrad_loop(a, z, r, rho, p, i - 1, tol, bnorm, mvtime)
+        conjgrad_loop(a, z, r, rho, p, i - 1, tol, bnorm, mvtime, t0)
       end
   end
 
@@ -117,10 +97,10 @@ defmodule CGxww do
     Supervisor.start_link(children, opts)
   end
 
-  def main_serial(tol \\ 0.0) do
+  def main_serial(tol \\ 0.0, class) do
 
 
-    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_cpu_1(tol)
+    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_cpu_1(tol, class)
 
     IO.inspect(z, label: "solution")
     IO.inspect(rnorm, label: "solution residual")

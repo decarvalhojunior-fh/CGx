@@ -4,31 +4,6 @@ defmodule CGx2 do
 
   use Application
 
-  defn matvecmul(v, c, ri, x, t0) do
-
-     # pega x[colidx]
-    xcol = Nx.take(x, c)
-
-    # multiplica pelos valores
-    prod = Nx.multiply(v, xcol)
-
-    # soma por linha
-#    Nx.indexed_add(
-#      Nx.broadcast(0.0, Nx.shape(x)) |> Nx.as_type(:f64),
-#      Nx.new_axis(ri, -1),
-#      prod
-#    )
-
-    # soma por linha
-    Nx.indexed_add(
-      #Nx.broadcast(0.0, {n}),
-      t0,
-      Nx.new_axis(ri, -1),
-      prod
-    )
-
-  end
-
   defn enorm(y) do
     Nx.sqrt(Nx.dot(y, y))
   end
@@ -43,7 +18,7 @@ defmodule CGx2 do
     {_, _, _, z, _, _, _, _} =
       while {a_values, a_colidx, a_rowidx, z, r, p, rho, i = 0}, Nx.less(i, 25) do
 
-        q = matvecmul(a_values, a_colidx, a_rowidx, p, t0)
+        q = COO.mv_multiply_defn(a_values, a_colidx, a_rowidx, p, t0)
 
         alpha = rho / Nx.dot(p, q)
 
@@ -59,7 +34,7 @@ defmodule CGx2 do
         {a_values, a_colidx, a_rowidx, z, r, p, rho, i + 1}
       end
 
-    r = matvecmul(a_values, a_colidx, a_rowidx, z, t0)
+    r = COO.mv_multiply_defn(a_values, a_colidx, a_rowidx, z, t0)
     rnorm = enorm(x - r)
 
     {z, rnorm}

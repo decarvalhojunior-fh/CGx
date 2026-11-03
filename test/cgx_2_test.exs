@@ -10,7 +10,7 @@ defmodule CGxTest2 do
     tol = 1.0e-7
     shift = Nx.tensor(10.0, type: :f64)   # shift is a scalar
 
-    {z, rnorm, zeta} = CGxExamples.laplacian_1d_matrix(niter, shift)
+    {z, rnorm, zeta} = CGxExamples.laplacian_1d_matrix(niter, shift, tol)
 
     IO.inspect(z, label: "z")
     IO.inspect(rnorm, label: "solution residual")

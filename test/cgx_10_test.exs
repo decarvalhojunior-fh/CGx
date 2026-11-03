@@ -8,7 +8,8 @@ defmodule CGxTest10 do
 
     tol = 0.0
 
-    {z, rnorm, zeta} = CGxExamples.npb_like_csr1_matrix(tol)
+    class = :S
+    {z, rnorm, zeta} = CGxExamples.npb_like_csr1_matrix(tol, class)
 
     IO.inspect(z, label: "z")
     IO.inspect(rnorm, label: "solution residual")

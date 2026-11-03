@@ -110,10 +110,10 @@ defmodule CGx99 do
     Supervisor.start_link(children, opts)
   end
 
-  def main_serial(tol \\ 0.0) do
+  def main_serial(tol \\ 0.0, class) do
 
 
-    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_cpu_1(tol)
+    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_cpu_1(tol, class)
 
     IO.inspect(z, label: "solution")
     IO.inspect(rnorm, label: "solution residual")

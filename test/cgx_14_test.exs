@@ -12,7 +12,7 @@ defmodule CGxTest14 do
     #nodes = Enum.map(["2", "3", "4", "5"], fn sname -> String.to_atom("node@" <> clustername <> sname) end)
     nodes = 1..1
 
-    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_parallel_launcher(nodes, :D, true)
+    {z, rnorm, zeta} = CGxExamples.npb_like_coo_matrix_parallel_launcher(nodes, :B, true)
 
     IO.inspect(z, label: "z")
     IO.inspect(rnorm, label: "solution residual")

@@ -102,7 +102,7 @@ defmodule CGxExamples do
     {z, rnorm, zeta}
   end
 
-  def simple_csr_matrix_0(niter, shift, _tol) do
+  def simple_csr_matrix_0(niter, shift, tol) do
 
     values =[
                  2.0, -1.0,
@@ -133,7 +133,7 @@ defmodule CGxExamples do
 
     x = Nx.tensor([1.0, 0.0, 0.0, 1.0]) |> Nx.as_type(:f64)
 
-    CGx.main(nil, shift, a, x, nil, nil, niter)
+    CGx3_tol.main(nil, shift, a, x, nil, nil, niter, tol, 0.0)
 
   end
 
@@ -170,11 +170,12 @@ defmodule CGxExamples do
 
     x = Nx.tensor([1.0, 0.0, 0.0, 1.0])  |> Nx.as_type(:f64)
 
-    CGx.main(nil, shift, a, x, nil, nil, niter)
+    tol = 1.0e-7
+    CGx3_tol.main(nil, shift, a, x, nil, nil, niter, tol, 0.0)
 
   end
 
-  def simple_csr_matrix_2(niter, shift, _tol) do
+  def simple_csr_matrix_2(niter, shift, tol) do
 
     values = Nx.tensor([
                  2.0, -1.0,
@@ -208,10 +209,11 @@ defmodule CGxExamples do
 
     x = Nx.tensor([1.0, 0.0, 0.0, 1.0])  |> Nx.as_type(:f64)
 
-    CGx.main(nil, shift, a, x, nil, nil, niter)
+    CGx3_tol.main(nil, shift, a, x, nil, nil, niter, tol, 0.0)
 
   end
 
+  @spec simple_coo_matrix(any(), any(), any()) :: {any(), any(), any()}
   def simple_coo_matrix(niter, shift, _tol) do
 
     values = Nx.tensor([
@@ -260,25 +262,27 @@ defmodule CGxExamples do
 #      n: 4
 #    }
 
+
     IO.puts("starting untimed iteration...")
     x = Nx.tensor([1.0, 0.0, 0.0, 1.0], type: :f64)
     CGx2.main(shift, values, colidx, rowidx, x, 1)
 
     IO.puts("starting timed iterations...")
     x = Nx.tensor([1.0, 0.0, 0.0, 1.0], type: :f64)
-     {timed_us, {z, rnorm, zeta}} = :timer.tc(fn ->
+     {timed_us, {z, rnorm, zeta, it}} = :timer.tc(fn ->
         CGx2.main(shift, values, colidx, rowidx, x, niter)
      end)
 
-    IO.puts("Tempo: #{timed_us / 1_000_000} segundos")
+    IO.puts("Tempo: #{timed_us / 1_000_000} segundos - it=#{it |> Nx.to_number}")
 
     {z, rnorm, zeta}
 
   end
 
-  def npb_like_csr1_matrix(_tol) do
+  def npb_like_csr1_matrix(tol, class) do
 
-    params = Params.npb_cg_params(:W)
+    params = Params.npb_cg_params(class)
+
 
     {timed_makea, {values, colidx, rowidx}} = :timer.tc(fn ->
         Nx.with_default_backend(Nx.BinaryBackend, fn ->
@@ -299,12 +303,14 @@ defmodule CGxExamples do
 
     IO.puts("starting untimed iteration...")
     x = Nx.broadcast(1.0, {params.n})  |> Nx.as_type(:f64) # generate_rhs(params.n)
-    CGx.main(nil, params.shift, a, x, nil, nil, 1)
+#    CGx3_tol.main(nil, params.shift, a, x, nil, nil, 1, tol, 0.0)
+    CGx3.main(nil, params.shift, a, x, nil, nil, 1)
 
     IO.puts("starting timed iterations...")
     x = Nx.broadcast(1.0, {params.n})  |> Nx.as_type(:f64) # generate_rhs(params.n)
     {timed_us, {z, rnorm, zeta}} = :timer.tc(fn ->
-      CGx.main(nil, params.shift, a, x, nil, nil, params.niter)
+#      CGx3_tol.main(nil, params.shift, a, x, nil, nil, params.niter, tol, 0.0)
+      CGx3.main(nil, params.shift, a, x, nil, nil, params.niter)
     end)
 
     IO.puts("Tempo: #{timed_us / 1_000_000} segundos")
@@ -312,9 +318,9 @@ defmodule CGxExamples do
     {z, rnorm, zeta}
   end
 
-  def npb_like_csr2_matrix(_tol) do
+  def npb_like_csr2_matrix(_tol, class) do
 
-    params = Params.npb_cg_params(:B)
+    params = Params.npb_cg_params(class)
 
     {timed_makea, {values, colidx, rowidx}} = :timer.tc(fn ->
                     Nx.with_default_backend(Nx.BinaryBackend, fn ->
@@ -346,12 +352,12 @@ defmodule CGxExamples do
 
     IO.puts("starting untimed iteration...")
     x = Nx.broadcast(1.0, {params.n})  |> Nx.as_type(:f64) # generate_rhs(params.n)
-    CGx.main(nil, params.shift, a, x, nil, nil, 1)
+    CGx3.main(nil, params.shift, a, x, nil, nil, 1)
 
     IO.puts("starting timed iterations...")
     x = Nx.broadcast(1.0, {params.n})  |> Nx.as_type(:f64) # generate_rhs(params.n)
     {timed_us, {z, rnorm, zeta}} = :timer.tc(fn ->
-      CGx.main(nil, params.shift, a, x, nil, nil, params.niter)
+      CGx3.main(nil, params.shift, a, x, nil, nil, params.niter)
     end)
 
     IO.puts("Tempo: #{timed_us / 1_000_000} segundos")
@@ -361,18 +367,18 @@ defmodule CGxExamples do
   end
 
 
-  def npb_like_coo_matrix_exla(_tol) do
+  def npb_like_coo_matrix_exla(_tol, class \\ :S) do
 
-    main_jit = Nx.Defn.jit(&CGx2.main/6)
+    main_jit = Nx.Defn.jit(&CGx2.main/6, compiler: EXLA, client: :host)
 
-    params = Params.npb_cg_params(:B)
+    params = Params.npb_cg_params(class)
 
-    IO.puts("generating matrix in COO format...")
-    {timed_makea, {values, colidx, rowidx}} = :timer.tc(fn ->
-                    Nx.with_default_backend(Nx.BinaryBackend, fn ->
-                            Makea.makea_coo(params.n, params.nonzer, params.shift)
-                    end)
-    end)
+    {timed_makea, {values, colidx, rowidx}} =
+      :timer.tc(fn ->
+        Nx.with_default_backend({EXLA.Backend, client: :host}, fn ->
+          Makea.makea_coo(params.n, params.nonzer, params.shift)
+        end)
+      end)
 
     IO.puts("Tempo makea: #{timed_makea / 1_000_000} segundos")
 
@@ -435,13 +441,13 @@ defmodule CGxExamples do
     end)
   end
 
-  def npb_like_coo_matrix_cpu_1(_tol) do
+  def npb_like_coo_matrix_cpu_1(_tol, class) do
 
-    params = Params.npb_cg_params(:B)
+    params = Params.npb_cg_params(class)
 
    IO.puts("generating matrix in COO format...")
     {timed_makea, {values, colidx, rowidx}} = :timer.tc(fn ->
-                    Nx.with_default_backend(Nx.BinaryBackend, fn ->
+                    Nx.with_default_backend({EXLA.Backend, client: :host}, fn ->
                             Makea.makea_coo(params.n, params.nonzer, params.shift)
                     end)
     end)

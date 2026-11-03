@@ -7,8 +7,9 @@ defmodule CGxTest11 do
   test "NPB Like CSR2 matrix" do
 
     tol = 0.0
+    class = :W
 
-    {z, rnorm, zeta} = CGxExamples.npb_like_csr2_matrix(tol)
+    {z, rnorm, zeta} = CGxExamples.npb_like_csr2_matrix(tol, class)
 
     IO.inspect(z, label: "z")
     IO.inspect(rnorm, label: "solution residual")
